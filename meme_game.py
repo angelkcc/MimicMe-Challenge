@@ -20,19 +20,14 @@ import platform
 import datetime
 from PIL import Image, ImageDraw, ImageFont
 
-# ─────────────────────────────────────────────
-#  CONFIG
-# ─────────────────────────────────────────────
+
 MEMES_DIR = os.path.join(os.path.dirname(__file__), "memes")
 RESULTS_DIR = os.path.join(os.path.dirname(__file__), "results")
 THRESHOLD_EASY   = 70   # % accuracy to pass (tune difficulty here)
 HOLD_FRAMES      = 18   # frames user must hold pose to advance
 WINDOW_NAME      = "🎭 MimicMe CHALLENGE"
 
-# ─── EMAIL CONFIG — fill these in to let people email themselves their photos ───
-# For Gmail: turn on 2-Step Verification on the sending account, then create an
-# "App Password" at https://myaccount.google.com/apppasswords and paste it below
-# (NOT your normal Gmail password). Any SMTP provider works if you change the host/port.
+
 SMTP_SERVER         = "smtp.gmail.com"
 SMTP_PORT           = 587
 from email_config import SENDER_EMAIL, SENDER_APP_PASSWORD
@@ -62,9 +57,7 @@ SUCCESS_SLANGS = [
     "ATE and LEFT NO CRUMBS! ✨",
 ]
 
-# ─────────────────────────────────────────────
-#  MEME DEFINITIONS  (filename, gesture_type, display_name, instructions)
-# ─────────────────────────────────────────────
+
 MEMES = [
     {
         "file": "meme1_monkey_hearthands.jpg",
@@ -90,12 +83,7 @@ MEMES = [
         "gesture": "finger_guns",
         "instruction": "Point BOTH index fingers forward (finger Heart!)",
     },
-    {
-        "file": "meme5_cat_sneaky.jpg",
-        "name": "Sneaky Cat 🐱",
-        "gesture": "arms_low_wide",
-        "instruction": "Lean forward & spread both arms LOW and wide",
-    },
+   
     {
         "file": "meme6_monkey_thumbsup.jpg",
         "name": "Big Approval 👍",
@@ -104,17 +92,17 @@ MEMES = [
     },
 ]
 
-# ─────────────────────────────────────────────
+
 #  MEDIAPIPE SETUP
-# ─────────────────────────────────────────────
+
 mp_hands = mp.solutions.hands
 mp_pose  = mp.solutions.pose
 mp_drawing = mp.solutions.drawing_utils
 mp_drawing_styles = mp.solutions.drawing_styles
 
-# ─────────────────────────────────────────────
+
 #  GESTURE DETECTION FUNCTIONS
-# ─────────────────────────────────────────────
+
 
 def get_landmarks_normalized(results_hands, results_pose, frame_w, frame_h):
     """Extract useful landmarks from both hands and pose."""
@@ -153,7 +141,7 @@ def get_landmarks_normalized(results_hands, results_pose, frame_w, frame_h):
 
             data["hands"].append(hand_data)
 
-    # ── POSE ──
+    # POSE
     if results_pose.pose_landmarks:
         lm = results_pose.pose_landmarks.landmark
         PL = mp_pose.PoseLandmark
@@ -198,10 +186,10 @@ def score_gesture(gesture_type, lm):
         dist = np.linalg.norm(w - ns)
         return dist < 0.25
 
-    # ════════════════════════════════════════════
+   
     #  GESTURE 1: hand_to_face
-    #  One hand raised up near face/chin
-    # ════════════════════════════════════════════
+    
+    
     if gesture_type == "hand_to_face":
         score = 0
         ns = lm.get("nose")
@@ -236,10 +224,9 @@ def score_gesture(gesture_type, lm):
         score = max(0, score)
         return min(score, 100), f"Hands near face: {'✓' if score >= THRESHOLD_EASY else '✗'}"
 
-    # ════════════════════════════════════════════
+    
     #  GESTURE 2: hands_clasped_open_mouth
-    #  Both hands close together at chest level
-    # ════════════════════════════════════════════
+    
     elif gesture_type == "hands_clasped_open_mouth":
         score = 0
         if n_hands >= 2:
@@ -260,10 +247,9 @@ def score_gesture(gesture_type, lm):
             score += 10
         return min(score, 100), f"Hands clasped: {'✓' if score >= THRESHOLD_EASY else '✗'}"
 
-    # ════════════════════════════════════════════
+    
     #  GESTURE 3: hands_on_ears
-    #  Both hands raised high, wide apart (near ears/head)
-    # ════════════════════════════════════════════
+    
     elif gesture_type == "hands_on_ears":
         score = 0
         if n_hands >= 2:
@@ -285,10 +271,9 @@ def score_gesture(gesture_type, lm):
             score += 5
         return min(score, 100), f"Hands on ears: {'✓' if score >= THRESHOLD_EASY else '✗'}"
 
-    # ════════════════════════════════════════════
+   
     #  GESTURE 4: finger_guns
-    #  Both hands, index finger extended, others curled
-    # ════════════════════════════════════════════
+    
     elif gesture_type == "finger_guns":
         score = 0
         if n_hands >= 1:
@@ -310,10 +295,9 @@ def score_gesture(gesture_type, lm):
             score += 20
         return min(score, 100), f"Finger guns: {gun_count}/2 hands"
 
-    # ════════════════════════════════════════════
+    
     #  GESTURE 5: arms_low_wide
-    #  Arms spread wide AND low (below shoulder)
-    # ════════════════════════════════════════════
+  
     elif gesture_type == "arms_low_wide":
         score = 0
         if n_hands >= 2:
@@ -337,10 +321,9 @@ def score_gesture(gesture_type, lm):
         score += below_count * 20
         return min(score, 100), f"Arms low & wide: {'✓' if score >= THRESHOLD_EASY else '✗'}"
 
-    # ════════════════════════════════════════════
+
     #  GESTURE 6: hands_on_cheeks
-    #  Both hands raised to face level, wide apart
-    # ════════════════════════════════════════════
+    
     elif gesture_type == "hands_on_cheeks":
         score = 0
         if n_hands >= 2:
@@ -363,10 +346,9 @@ def score_gesture(gesture_type, lm):
             score += 5
         return min(score, 100), f"Hands on cheeks: {'✓' if score >= THRESHOLD_EASY else '✗'}"
 
-    # ════════════════════════════════════════════
+    
     #  GESTURE 7: thumbs_up
-    #  A fist with the thumb clearly pointing upward
-    # ════════════════════════════════════════════
+    
     elif gesture_type == "thumbs_up":
         best_score = 0
         for h in hands:
@@ -383,10 +365,9 @@ def score_gesture(gesture_type, lm):
             best_score = max(best_score, s)
         return min(best_score, 100), f"Thumbs up: {'✓' if best_score >= THRESHOLD_EASY else '✗'}"
 
-    # ════════════════════════════════════════════
+   
     #  GESTURE 8: praying_hands
-    #  Both palms pressed together, fingertips pointing up, near chest/face
-    # ════════════════════════════════════════════
+   
     elif gesture_type == "praying_hands":
         score = 0
         if n_hands >= 2:
@@ -412,10 +393,9 @@ def score_gesture(gesture_type, lm):
             score += 10
         return min(score, 100), f"Palms together: {'✓' if score >= THRESHOLD_EASY else '✗'}"
 
-    # ════════════════════════════════════════════
+    
     #  GESTURE 9: heart_hands
-    #  Index fingertips touching (top of heart) + thumb tips touching (bottom of heart)
-    # ════════════════════════════════════════════
+  
     elif gesture_type == "heart_hands":
         score = 0
         if n_hands >= 2:
@@ -438,10 +418,9 @@ def score_gesture(gesture_type, lm):
             score += 10
         return min(score, 100), f"Heart hands: {'✓' if score >= THRESHOLD_EASY else '✗'}"
 
-    # ════════════════════════════════════════════
+
     #  GESTURE 10: one_finger_up
-    #  One hand, index finger extended straight up, others curled
-    # ════════════════════════════════════════════
+    
     elif gesture_type == "one_finger_up":
         best_score = 0
         for h in hands:
@@ -455,7 +434,7 @@ def score_gesture(gesture_type, lm):
                              not h["pinky_extended"])
             if others_curled:
                 s += 30
-            # Bonus: fingertip clearly above wrist (pointing upward, not sideways)
+           
             if h["index_tip"][1] < h["wrist"][1] - 0.08:
                 s += 20
             best_score = max(best_score, s)
@@ -464,12 +443,9 @@ def score_gesture(gesture_type, lm):
     return 0, "Unknown gesture"
 
 
-# ─────────────────────────────────────────────
-#  DRAWING / OVERLAY HELPERS
-# ─────────────────────────────────────────────
 
 def load_meme_image(filename, target_h=240):
-    """Load meme image and resize to fit panel."""
+    
     path = os.path.join(MEMES_DIR, filename)
     img  = cv2.imread(path)
     if img is None:
@@ -481,7 +457,7 @@ def load_meme_image(filename, target_h=240):
 
 
 def draw_rounded_rect(img, pt1, pt2, color, radius=20, thickness=-1):
-    """Draw a filled rounded rectangle."""
+    
     x1, y1 = pt1
     x2, y2 = pt2
     cv2.rectangle(img, (x1 + radius, y1), (x2 - radius, y2), color, thickness)
@@ -493,7 +469,7 @@ def draw_rounded_rect(img, pt1, pt2, color, radius=20, thickness=-1):
 
 
 def draw_progress_bar(frame, x, y, w, h, percent, color_fg=(0,200,100), color_bg=(50,50,50)):
-    """Draw a horizontal progress bar."""
+    
     cv2.rectangle(frame, (x, y), (x + w, y + h), color_bg, -1)
     filled = int(w * percent / 100)
     if filled > 0:
@@ -503,7 +479,7 @@ def draw_progress_bar(frame, x, y, w, h, percent, color_fg=(0,200,100), color_bg
 
 def put_text_with_shadow(frame, text, pos, font=cv2.FONT_HERSHEY_DUPLEX,
                           scale=0.8, color=(255,255,255), shadow=(0,0,0), thickness=2):
-    """Draw text with a drop shadow."""
+    
     x, y = pos
     cv2.putText(frame, text, (x+2, y+2), font, scale, shadow, thickness + 1, cv2.LINE_AA)
     cv2.putText(frame, text, (x, y),     font, scale, color,  thickness,     cv2.LINE_AA)
@@ -511,7 +487,7 @@ def put_text_with_shadow(frame, text, pos, font=cv2.FONT_HERSHEY_DUPLEX,
 
 def fit_text(frame, text, x, y, max_w, font=cv2.FONT_HERSHEY_DUPLEX,
              base_scale=0.8, color=(255,255,255), thickness=2):
-    """Shrink text to fit within max_w pixels."""
+  
     scale = base_scale
     while scale > 0.3:
         (tw, _), _ = cv2.getTextSize(text, font, scale, thickness)
@@ -522,7 +498,7 @@ def fit_text(frame, text, x, y, max_w, font=cv2.FONT_HERSHEY_DUPLEX,
 
 
 def draw_star(img, center, size, color, rotation_deg=-90):
-    """Draw a small filled 5-point star sticker."""
+    
     cx, cy = center
     pts = []
     for i in range(10):
@@ -534,7 +510,7 @@ def draw_star(img, center, size, color, rotation_deg=-90):
 
 
 def draw_heart(img, center, size, color):
-    """Draw a small filled heart sticker using the classic parametric heart curve."""
+   
     cx, cy = center
     pts = []
     for i in range(40):
@@ -547,7 +523,7 @@ def draw_heart(img, center, size, color):
 
 
 def draw_sparkle(img, center, size, color):
-    """Draw a tiny 4-point sparkle/diamond twinkle."""
+    
     cx, cy = center
     pts = np.array([[
         [cx, cy - size], [cx + int(size*0.28), cy], [cx, cy + size], [cx - int(size*0.28), cy]
@@ -558,7 +534,7 @@ def draw_sparkle(img, center, size, color):
 
 
 def scatter_cute_stickers(img, count, w, h, avoid_rects=None, seed=7):
-    """Sprinkle small pastel stars/hearts/sparkles across the background, avoiding photo areas."""
+   
     avoid_rects = avoid_rects or []
     rng = random.Random(seed)
     palette = [(255, 200, 230), (255, 235, 160), (200, 230, 255), (220, 200, 255)]
@@ -585,7 +561,7 @@ def scatter_cute_stickers(img, count, w, h, avoid_rects=None, seed=7):
 
 
 def draw_scalloped_edge(img, w, h, hole_r=9, gap=26, color=(15, 8, 25)):
-    """Draw punch-hole notches along the left & right edges, like a real photobooth strip."""
+    
     y = gap
     while y < h:
         cv2.circle(img, (0, y), hole_r, color, -1, cv2.LINE_AA)
@@ -594,12 +570,7 @@ def draw_scalloped_edge(img, w, h, hole_r=9, gap=26, color=(15, 8, 25)):
 
 
 def build_photobooth_strip(meme_list, user_photos):
-    """
-    Build a cute photobooth-style results image: one row per completed meme,
-    showing the reference meme photo next to the user's matching pose photo,
-    decorated with stickers and a scalloped strip edge.
-    Returns the finished image (numpy array, BGR).
-    """
+   
     ROW_H = 200
     THUMB_W = 260
     GAP = 24
@@ -670,7 +641,7 @@ def build_photobooth_strip(meme_list, user_photos):
 
 
 def save_photobooth_strip(strip):
-    """Save the strip to RESULTS_DIR with a timestamped filename. Returns the path."""
+   
     os.makedirs(RESULTS_DIR, exist_ok=True)
     timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
     filename = f"hex_meme_results_{timestamp}.png"
@@ -680,10 +651,7 @@ def save_photobooth_strip(strip):
 
 
 def send_email_with_photo(to_email, filepath):
-    """
-    Emails the photobooth strip image as an attachment.
-    Returns (success: bool, message: str).
-    """
+   
     if SENDER_APP_PASSWORD == "PASTE_YOUR_16_CHAR_APP_PASSWORD_HERE":
         return False, "Email not configured yet (edit email_config.py with your App Password)"
 
@@ -693,12 +661,12 @@ def send_email_with_photo(to_email, filepath):
     from email.mime.text import MIMEText
     from email import encoders
 
-    try:
+    try: 
         msg = MIMEMultipart()
         msg["From"] = SENDER_EMAIL
         msg["To"] = to_email
         msg["Subject"] = "Your MimicMe Challenge Photos! 🎭"
-        msg.attach(MIMEText("Here are your pose-matching results from the MimicMe Challenge. Thanks for playing. We hope you enjoyed this! Vote for us <33"))
+        msg.attach(MIMEText("Here are your pose-matching results from the MimicMe Challenge. Thanks for playing. We hope you enjoyed this <33"))
 
         with open(filepath, "rb") as f:
             part = MIMEBase("application", "octet-stream")
@@ -717,10 +685,7 @@ def send_email_with_photo(to_email, filepath):
 
 
 def show_results_window(strip, filepath):
-    """
-    Displays the photobooth strip in a proper app window with an inline
-    email field + Send button, so people can email themselves their photos.
-    """
+    
     import tkinter as tk
     from PIL import Image, ImageTk
 
@@ -781,7 +746,7 @@ def show_results_window(strip, filepath):
 
 
 def show_final_screen(user_photo, meme_images, captured_photos=None):
-    """Show the epic final results screen side-by-side, and save a downloadable photobooth strip."""
+  
     captured_photos = captured_photos or []
 
     saved_path = None
@@ -891,9 +856,6 @@ def show_final_screen(user_photo, meme_images, captured_photos=None):
     cv2.destroyAllWindows()
 
 
-# ─────────────────────────────────────────────
-#  MAIN GAME LOOP
-# ─────────────────────────────────────────────
 
 def main():
     global memes_completed
@@ -996,9 +958,7 @@ def main():
                 show_final_screen(best_user_photo, memes_completed, captured_photos)
                 return
 
-        # ════════════════════════════════════════
-        #  DRAW UI OVERLAY
-        # ════════════════════════════════════════
+    
 
         overlay = frame.copy()
         draw_rounded_rect(overlay, (0, 0), (frame_w, 70), (10, 5, 30), radius=0)
